@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net"
 	"net/http"
 	"net/url"
@@ -36,7 +35,7 @@ func AuthorizeUser(clientID string, redirectURL string) {
 		scopes, clientID, codeChallenge, redirectURL)
 
 	// start a web server to listen on a callback URL
-	server := &http.Server{Addr: redirectURL}
+	server := &http.Server{}
 
 	// define a handler that will get the authorization code, call the token endpoint, and close the HTTP server
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -119,20 +118,26 @@ func AuthorizeUser(clientID string, redirectURL string) {
 // getAccessToken trades the authorization code retrieved from the first OAuth2 leg for an access token
 func getAccessToken(clientID string, codeVerifier string, authorizationCode string, callbackURL string) (string, error) {
 	// set the url and form-encoded data for the POST to the access token endpoint
-	data := fmt.Sprintf(
-		"grant_type=authorization_code&client_id=%s"+
-			"&code_verifier=%s"+
-			"&code=%s"+
-			"&redirect_uri=%s",
-		clientID, codeVerifier, authorizationCode, callbackURL)
-	payload := strings.NewReader(data)
+	form := url.Values{}
+	form.Set("grant_type", "authorization_code")
+	form.Set("client_id", clientID)
+	form.Set("code_verifier", codeVerifier)
+	form.Set("code", authorizationCode)
+	form.Set("redirect_uri", callbackURL)
+	payload := strings.NewReader(form.Encode())
 
 	// create the request and execute it
-	req, _ := http.NewRequest("POST", viper.GetString("TOKEN_URL"), payload)
+	req, err := http.NewRequest("POST", viper.GetString("TOKEN_URL"), payload)
+	if err != nil {
+		return "", err
+	}
 	req.Header.Add("content-type", "application/x-www-form-urlencoded")
 
 	// Encode username:password combination using base64 encoding as new bearer token to acquire access token
-	clientSecret := "H-i2gZeR5z8ycheJPGNGTiL6JCtF0i-Krt0SR0Dq4S3wFTGGy1"
+	clientSecret := viper.GetString("CLIENT_SECRET")
+	if clientSecret == "" {
+		return "", fmt.Errorf("CLIENT_SECRET is required to exchange OAuth authorization codes")
+	}
 	newBearerToken := base64.StdEncoding.EncodeToString([]byte(clientID + ":" + clientSecret))
 	req.Header.Add("Authorization", "Basic "+newBearerToken)
 
@@ -144,10 +149,16 @@ func getAccessToken(clientID string, codeVerifier string, authorizationCode stri
 
 	// process the response
 	defer res.Body.Close()
-	var responseData map[string]interface{}
-	body, _ := ioutil.ReadAll(res.Body)
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		return "", err
+	}
+	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
+		return "", fmt.Errorf("token endpoint returned %s: %s", res.Status, strings.TrimSpace(string(body)))
+	}
 
 	// unmarshal the json into a string map
+	var responseData map[string]interface{}
 	err = json.Unmarshal(body, &responseData)
 	if err != nil {
 		fmt.Printf("JSON error: %s", err)
@@ -155,7 +166,10 @@ func getAccessToken(clientID string, codeVerifier string, authorizationCode stri
 	}
 
 	// retrieve the access token out of the map, and return to caller
-	accessToken := responseData["access_token"].(string)
+	accessToken, ok := responseData["access_token"].(string)
+	if !ok || accessToken == "" {
+		return "", fmt.Errorf("token endpoint response did not include access_token")
+	}
 	return accessToken, nil
 }
 

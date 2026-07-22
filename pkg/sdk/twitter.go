@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"gotweet/pkg/store"
+	"io"
 	"net/http"
+	neturl "net/url"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -13,14 +15,30 @@ import (
 
 var (
 	// additional fields used in requests for each object type
-	user_fields  = []string{"created_at", "description", "location", "profile_image_url", "url", "verified"}
-	tweet_fields = []string{"created_at", "source", "text", "geo"}
+	userFields  = []string{"created_at", "description", "location", "profile_image_url", "url", "verified"}
+	tweetFields = []string{"created_at", "source", "text", "geo"}
 )
 
 // SendGroupDm sends a single message to multiple users using the IDs given.
 func SendGroupDm(text string, ids []string) error {
 	// create JSON payload
-	var jsonStr = []byte(fmt.Sprintf(`{"message": {"text": "%s"},"participant_ids": ["%+v"],"conversation_type": "Group"}`, text, strings.Join(ids, ",")))
+	payload := struct {
+		Message struct {
+			Text string `json:"text"`
+		} `json:"message"`
+		ParticipantIDs   []string `json:"participant_ids"`
+		ConversationType string   `json:"conversation_type"`
+	}{
+		ParticipantIDs:   ids,
+		ConversationType: "Group",
+	}
+	payload.Message.Text = text
+
+	jsonStr, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+
 	req, err := http.NewRequest("POST", "https://api.twitter.com/2/dm_conversations", bytes.NewBuffer(jsonStr))
 	if err != nil {
 		return err
@@ -29,56 +47,77 @@ func SendGroupDm(text string, ids []string) error {
 	// set access token, required for non-public operations
 	req.Header.Add("Authorization", "Bearer "+viper.GetString("AccessToken"))
 
-	_, err = http.DefaultClient.Do(req)
-	return err
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return validateResponse(resp)
 }
 
 // ListTweets returns 100 of the most recent tweets for the given user in the past seven days
 func ListTweets(username string) ([]store.Tweet, error) {
-	url := fmt.Sprintf(`%s/tweets/search/recent?query=from:%s&tweet.fields=%s`, viper.GetString("BASE_URL"), username, strings.Join(tweet_fields, ","))
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
+	requestURL := fmt.Sprintf(
+		`%s/tweets/search/recent?query=%s&tweet.fields=%s`,
+		viper.GetString("BASE_URL"),
+		neturl.QueryEscape("from:"+username),
+		strings.Join(tweetFields, ","),
+	)
 
-	// inject access token using value saved in config file
-	req.Header.Add("Authorization", "Bearer "+viper.GetString("API_TOKEN"))
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-
-	// parse and return response data
 	result := struct {
 		Data []store.Tweet `json:"data"`
 	}{}
-	err = json.NewDecoder(resp.Body).Decode(&result)
-	if err != nil {
+	if err := getJSON(requestURL, &result); err != nil {
 		return nil, err
 	}
 	return result.Data, nil
 }
 
-// ListFollowing returns a list of following for the user with the given ID.
-func ListFollowing(id string) ([]store.User, error) {
-	url := fmt.Sprintf("%s/users/%s/following?user.fields=%s", viper.GetString("BASE_URL"), id, strings.Join(user_fields, ","))
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+func getJSON(requestURL string, result any) error {
+	req, err := http.NewRequest(http.MethodGet, requestURL, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	// inject access token using value saved in config file
 	req.Header.Add("Authorization", "Bearer "+viper.GetString("API_TOKEN"))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, err
+		return err
+	}
+	defer resp.Body.Close()
+
+	if err := validateResponse(resp); err != nil {
+		return err
 	}
 
-	// parse and return response data
+	return json.NewDecoder(resp.Body).Decode(result)
+}
+
+func validateResponse(resp *http.Response) error {
+	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+		return nil
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	if err != nil {
+		return fmt.Errorf("twitter API returned %s", resp.Status)
+	}
+
+	message := strings.TrimSpace(string(body))
+	if message == "" {
+		message = resp.Status
+	}
+	return fmt.Errorf("twitter API returned %s: %s", resp.Status, message)
+}
+
+// ListFollowing returns a list of following for the user with the given ID.
+func ListFollowing(id string) ([]store.User, error) {
+	requestURL := fmt.Sprintf("%s/users/%s/following?user.fields=%s", viper.GetString("BASE_URL"), neturl.PathEscape(id), strings.Join(userFields, ","))
+
 	result := struct {
 		Data []store.User `json:"data"`
 	}{}
-	err = json.NewDecoder(resp.Body).Decode(&result)
-	if err != nil {
+	if err := getJSON(requestURL, &result); err != nil {
 		return nil, err
 	}
 	return result.Data, nil
@@ -86,24 +125,12 @@ func ListFollowing(id string) ([]store.User, error) {
 
 // ListFollowers returns a list of followers for the user with the given ID.
 func ListFollowers(id string) ([]store.User, error) {
-	url := fmt.Sprintf("%s/users/%s/followers?user.fields=%s", viper.GetString("BASE_URL"), id, strings.Join(user_fields, ","))
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	// inject access token using value saved in config file
-	req.Header.Add("Authorization", "Bearer "+viper.GetString("API_TOKEN"))
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
+	requestURL := fmt.Sprintf("%s/users/%s/followers?user.fields=%s", viper.GetString("BASE_URL"), neturl.PathEscape(id), strings.Join(userFields, ","))
 
-	// parse and return response data
 	result := struct {
 		Data []store.User `json:"data"`
 	}{}
-	err = json.NewDecoder(resp.Body).Decode(&result)
-	if err != nil {
+	if err := getJSON(requestURL, &result); err != nil {
 		return nil, err
 	}
 	return result.Data, nil
@@ -112,24 +139,12 @@ func ListFollowers(id string) ([]store.User, error) {
 // LookupUserByUsername returns the user with the given username
 func LookupUserByUsername(username string) (*store.User, error) {
 	// additional information added to the results
-	url := fmt.Sprintf("%s/users/by/username/%s?user.fields=%s", viper.GetString("BASE_URL"), username, strings.Join(user_fields, ","))
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	// inject access or api token using value saved in config file
-	req.Header.Add("Authorization", "Bearer "+viper.GetString("API_TOKEN"))
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
+	requestURL := fmt.Sprintf("%s/users/by/username/%s?user.fields=%s", viper.GetString("BASE_URL"), neturl.PathEscape(username), strings.Join(userFields, ","))
 
-	// parse and return response data
 	result := struct {
 		Data store.User `json:"data"`
 	}{}
-	err = json.NewDecoder(resp.Body).Decode(&result)
-	if err != nil {
+	if err := getJSON(requestURL, &result); err != nil {
 		return nil, err
 	}
 	return &result.Data, nil

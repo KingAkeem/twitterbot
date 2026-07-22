@@ -40,6 +40,7 @@ import UserProfile from './queries/Profile';
 import FollowList from './queries/FollowersList'
 import FollowingList from './queries/FollowingList'
 import TweetList from './queries/TweetList';
+import { EmptyState } from './queries/QueryView';
 
 const Search = styled('form')(({ theme }) => ({
   position: 'relative',
@@ -180,8 +181,11 @@ function MainDrawer(props) {
           Search Social App
         </Typography>
         <Search onSubmit={e => {
-            navigate(`/${dataType}/${searchText}`);
             e.preventDefault();
+            const username = searchText.trim();
+            if (username) {
+              navigate(`/${dataType}/${encodeURIComponent(username)}`);
+            }
           }}>
             <SearchIconWrapper>
               <SearchIcon />
@@ -195,9 +199,9 @@ function MainDrawer(props) {
               }}
             />
           </Search>
-          <FormControl variant="filled">
+          <FormControl variant="filled" sx={{ minWidth: 150 }}>
             <InputLabel id="data-type">Data</InputLabel>
-            <Select id="data-type" value={dataType} label="Data Type" onChange={e => setDataType(e.target.value)}>
+            <Select labelId="data-type" id="data-type-select" value={dataType} label="Data Type" onChange={e => setDataType(e.target.value)}>
               <MenuItem value="user">Profile</MenuItem>
               <MenuItem value="tweets">Tweets</MenuItem>
               <MenuItem value="followers">Followers</MenuItem>
@@ -237,6 +241,7 @@ function App() {
         <Main open={open}>
           <DrawerHeader/>
           <Routes>
+            <Route path="/" element={<EmptyState>Search for a username to get started.</EmptyState>} />
             <Route path="/user/:username" element={<UserProfile />}/>
             <Route path="/tweets/:username" element={<TweetList />} />
             <Route path="/followers/:username" element={<FollowList />}/>

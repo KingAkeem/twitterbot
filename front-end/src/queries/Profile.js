@@ -1,62 +1,55 @@
 import * as React from 'react';
 import {
-  List,
-  Divider,
-  ListItem,
-  ListItemText,
   Avatar,
   ListItemAvatar
 } from '@mui/material';
 import { Check, NotInterested } from '@mui/icons-material';
 import { useParams } from 'react-router-dom';
 import { getUser } from './actions';
+import { DetailList, EmptyState, ErrorState, LoadingState, ResultsList } from './QueryView';
 
-const list = (user) => {
-	const fields = ["username", "id", "name", "description", "location", "url", "verified"];
-	return fields.map(
-		(field, index) => {
-			return (
-				<>
-					<ListItem alignItems="flex-start">
-						{field === "username" ? 
-							<ListItemAvatar>
-								<Avatar
-									alt={user[field]}
-									src={user["profile_image_url"]}
-								/>
-							</ListItemAvatar> : null}
-						<ListItemText
-							primary={field.toUpperCase()}
-							primaryTypographyProps={{color: "primary"}}
-							secondary={
-							<React.Fragment>
-								{user[field]}
-							</React.Fragment>
-							}
-						/>
-						{field === "verified" ? 
-							<ListItemAvatar>
-								<Avatar>{user[field] ? <Check/> : <NotInterested/>}</Avatar> 
-							</ListItemAvatar> : null}
-					</ListItem>
-					{index !== fields.length-1 ? <Divider variant={field === "username" ? "inset" : "fullWidth"} component="li" /> : null}
-				</>
-			);
-		}
-	)
+const fields = ['username', 'id', 'name', 'description', 'location', 'url', 'verified'];
+
+function verifiedIcon(field, user) {
+  if (field !== 'verified') {
+    return null;
+  }
+
+  return (
+    <ListItemAvatar>
+      <Avatar>{user[field] ? <Check /> : <NotInterested />}</Avatar>
+    </ListItemAvatar>
+  );
 }
 
-export default function UserProfile(props) {
+export default function UserProfile() {
 	const username = useParams()["username"];
 
-	const [user, setUser] = React.useState({});
+	const [user, setUser] = React.useState(null);
+	const [error, setError] = React.useState('');
+	const [loading, setLoading] = React.useState(false);
 	React.useEffect(() => {
-		getUser(username).then(data => setUser(data));
+		setLoading(true);
+		setError('');
+		getUser(username)
+			.then(data => setUser(data))
+			.catch(err => setError(err.message))
+			.finally(() => setLoading(false));
 	}, [username]);
 
+	if (loading) {
+		return <LoadingState />;
+	}
+	if (error) {
+		return <ErrorState error={error} />;
+	}
+	if (!user) {
+		return <EmptyState>No profile found.</EmptyState>;
+	}
+
 	return (
-		<List sx={{ width: '100%', maxWidth: 500, bgcolor: 'background.paper' }}>
-			{user && list(user)}
-		</List>
+		<ResultsList>
+			<DetailList fields={fields} item={user} trailingIcon={verifiedIcon} />
+		</ResultsList>
 	)
 }
