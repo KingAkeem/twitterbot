@@ -1,0 +1,11 @@
+{
+  "name": "Demo Analyst",
+  "username": "demo_analyst",
+  "id": "demo-user-001",
+  "created_at": "2021-04-12T09:30:00Z",
+  "description": "Fixture-backed OSINT researcher account for local demonstrations.",
+  "location": "New York, NY",
+  "profile_image_url": "",
+  "url": "https://example.com/demo-analyst",
+  "verified": false
+}

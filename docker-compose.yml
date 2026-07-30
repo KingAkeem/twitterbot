@@ -4,7 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     environment:
-      API_TOKEN: ${API_TOKEN:?Set API_TOKEN in your shell or in a .env file}
+      TWITTERBOT_MODE: ${TWITTERBOT_MODE:-demo}
+      API_TOKEN: ${API_TOKEN:-}
       BASE_URL: ${BASE_URL:-https://api.twitter.com/2}
       TOKEN_URL: ${TOKEN_URL:-https://api.twitter.com/2/oauth2/token}
       PORT: ${PORT:-:8081}

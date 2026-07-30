@@ -2,16 +2,40 @@
 
 ## About
 
-twitterbot is an OSINT application focused on Twitter/X public data. It provides a React UI backed by a Go API for looking up:
+twitterbot is an API-first OSINT viewer for authorized Twitter/X public-data
+research. It provides a React UI backed by a Go API for looking up:
 
 - User profile information such as name, location, bio, and verification status
 - Recent posts
 - Followers
 - Following
 
+It does not scrape or automate live social-media pages. A fixture-backed demo
+mode exercises the same local API contract without Twitter/X credentials.
+
+## Credential-free demo
+
+Start both services locally:
+
+```bash
+./scripts/dev.sh
+```
+
+When `API_TOKEN` is absent, the script selects `TWITTERBOT_MODE=demo`. Open
+`http://localhost:3000` and use the prefilled `demo_analyst` username for the
+profile, posts, followers, and following views. All responses come from local,
+embedded fixtures under `pkg/demo/fixtures/`.
+
+Docker Compose also defaults to demo mode:
+
+```bash
+docker compose up --build
+```
+
 ## Requirements
 
-You need a Twitter API bearer token with access to the endpoints used by the app.
+API mode requires a Twitter API bearer token with access to the endpoints used
+by the app. Demo mode does not require credentials or external services.
 
 For Docker-based development:
 
@@ -52,6 +76,7 @@ On Linux, the script also raises the inotify watcher limit used by React tooling
 Create a `.env` file in the repository root for Docker Compose:
 
 ```env
+TWITTERBOT_MODE="api"
 API_TOKEN="your-twitter-bearer-token"
 BASE_URL="https://api.twitter.com/2"
 TOKEN_URL="https://api.twitter.com/2/oauth2/token"
@@ -61,6 +86,7 @@ PORT=":8081"
 For local development, you can use the same values in `conf/twitterbot.env`:
 
 ```env
+TWITTERBOT_MODE="api"
 API_TOKEN="your-twitter-bearer-token"
 BASE_URL="https://api.twitter.com/2"
 TOKEN_URL="https://api.twitter.com/2/oauth2/token"
@@ -69,12 +95,22 @@ PORT=":8081"
 
 `CLIENT_SECRET` is only needed if you use the OAuth helper flow.
 
+`TWITTERBOT_MODE` accepts `api` or `demo`. The backend fails closed when API
+mode is selected without `API_TOKEN`; it never falls back to scraped page data.
+
 ## Run With Docker
 
-Docker Compose is the easiest way to start both the backend and frontend:
+Docker Compose is the easiest way to start both the backend and frontend in
+demo mode:
 
 ```bash
 docker compose up --build
+```
+
+For API-backed operation:
+
+```bash
+TWITTERBOT_MODE=api API_TOKEN="your-twitter-bearer-token" docker compose up --build
 ```
 
 Then open:
@@ -96,7 +132,10 @@ Then start the Go backend and React frontend together:
 ./scripts/dev.sh
 ```
 
-The script loads `conf/twitterbot.env` when present, installs frontend dependencies if needed, starts the backend on `localhost:8081`, and starts the frontend on `localhost:3000`.
+The script loads `conf/twitterbot.env` when present, installs frontend
+dependencies if needed, starts the backend on `localhost:8081`, and starts the
+frontend on `localhost:3000`. It selects API mode when `API_TOKEN` is present
+and demo mode otherwise; an explicit `TWITTERBOT_MODE` always wins.
 
 If you prefer native file watching instead of polling, run:
 
@@ -139,5 +178,21 @@ Backend:
 ```bash
 go test ./...
 ```
+
+Frontend tests mock only the local Go API contract with checked-in fixtures.
+They do not visit Twitter/X or depend on live third-party markup. See the
+[resilient UI testing plan](docs/ui-testing.md) for locator and browser-test
+guidance.
+
+## Responsible use
+
+- Use API mode only with credentials and access granted for the intended
+  endpoints, and comply with platform terms and applicable law.
+- Collect public data only for a legitimate, authorized purpose. Minimize the
+  data requested, retained, and exported, especially relationship data.
+- Do not use this project for harassment, surveillance, credential collection,
+  access-control bypass, or attempts to identify private individuals.
+- Keep demos, automated tests, and screenshots on local fixtures. Do not point
+  browser automation at live social-media pages.
 
 ![twitterbot](https://user-images.githubusercontent.com/13573860/202072671-11c57da1-2b5e-41ae-8b69-2c9ef782c04d.gif)

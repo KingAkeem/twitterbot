@@ -4,6 +4,11 @@
 
 ### Added
 
+- Added API-compatible demo mode with embedded profile, post, follower, and
+  following fixtures.
+- Added backend mode metadata and credential validation for API mode.
+- Added fixture-backed Go and React tests with stable UI test hooks.
+- Documented responsible use and a local-only resilient UI testing strategy.
 - Added Docker Compose support for running the backend and frontend together.
 - Added Dockerfiles for the Go backend and React frontend.
 - Added `scripts/bootstrap.sh` for installing missing local development dependencies.

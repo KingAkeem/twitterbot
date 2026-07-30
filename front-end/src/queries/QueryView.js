@@ -14,7 +14,7 @@ import {
 
 export function LoadingState() {
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+    <Box data-testid="query-loading" sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
       <CircularProgress aria-label="Loading" />
     </Box>
   );
@@ -22,7 +22,7 @@ export function LoadingState() {
 
 export function EmptyState({ children }) {
   return (
-    <Typography color="text.secondary" sx={{ p: 3 }}>
+    <Typography data-testid="query-empty" color="text.secondary" sx={{ p: 3 }}>
       {children}
     </Typography>
   );
@@ -30,7 +30,7 @@ export function EmptyState({ children }) {
 
 export function ErrorState({ error }) {
   return (
-    <Alert severity="error" sx={{ maxWidth: 700 }}>
+    <Alert data-testid="query-error" severity="error" sx={{ maxWidth: 700 }}>
       {error}
     </Alert>
   );
@@ -41,7 +41,7 @@ export function DetailList({ fields, item, avatarField = 'username', trailingIco
     <>
       {fields.map((field, index) => (
         <React.Fragment key={field}>
-          <ListItem alignItems="flex-start">
+          <ListItem data-testid={`detail-field-${field}`} alignItems="flex-start">
             {field === avatarField && item.profile_image_url ? (
               <ListItemAvatar>
                 <Avatar alt={String(item[field] || '')} src={item.profile_image_url} />
@@ -65,7 +65,7 @@ export function DetailList({ fields, item, avatarField = 'username', trailingIco
 
 export function ResultsList({ children }) {
   return (
-    <List sx={{ width: '100%', maxWidth: 720, bgcolor: 'background.paper' }}>
+    <List data-testid="query-results" sx={{ width: '100%', maxWidth: 720, bgcolor: 'background.paper' }}>
       {children}
     </List>
   );

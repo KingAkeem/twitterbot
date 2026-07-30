@@ -31,6 +31,14 @@ fi
 export BASE_URL="${BASE_URL:-https://api.twitter.com/2}"
 export TOKEN_URL="${TOKEN_URL:-https://api.twitter.com/2/oauth2/token}"
 export PORT="${PORT:-:8081}"
+if [[ -z "${TWITTERBOT_MODE:-}" ]]; then
+  if [[ -n "${API_TOKEN:-}" ]]; then
+    TWITTERBOT_MODE="api"
+  else
+    TWITTERBOT_MODE="demo"
+  fi
+fi
+export TWITTERBOT_MODE
 export REACT_APP_API_BASE_URL="${REACT_APP_API_BASE_URL:-http://localhost${PORT}}"
 export BROWSER="${BROWSER:-none}"
 export CHOKIDAR_USEPOLLING="${CHOKIDAR_USEPOLLING:-true}"
@@ -46,7 +54,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "Starting backend on localhost${PORT}"
+echo "Starting backend on localhost${PORT} in ${TWITTERBOT_MODE} mode"
 (cd "$ROOT_DIR" && go run ./cmd/main) &
 
 echo "Starting frontend at http://localhost:3000"

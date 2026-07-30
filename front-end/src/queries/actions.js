@@ -16,6 +16,10 @@ async function getJSON(path) {
   return response.json();
 }
 
+export async function getServiceMeta() {
+  return getJSON('/meta');
+}
+
 export async function getUser(username) {
   return getJSON(`/user/${encodeURIComponent(username)}`);
 }

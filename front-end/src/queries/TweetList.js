@@ -32,7 +32,7 @@ export default function TweetList() {
 		return <ErrorState error={error} />;
 	}
 	if (!tweetList.length) {
-		return <EmptyState>No tweets found.</EmptyState>;
+		return <EmptyState>No posts found.</EmptyState>;
 	}
 
 	return (
