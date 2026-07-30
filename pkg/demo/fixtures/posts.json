@@ -1,0 +1,18 @@
+[
+  {
+    "id": "demo-post-001",
+    "text": "Published a methodology note on preserving source provenance in public-data research.",
+    "created_at": "2026-07-28T14:10:00Z",
+    "lang": "en",
+    "source": "Demo fixture",
+    "geo": { "coordinates": { "type": "", "coordinates": [], "place_id": "" } }
+  },
+  {
+    "id": "demo-post-002",
+    "text": "Reminder: collect only what the investigation is authorized to use and retain.",
+    "created_at": "2026-07-24T16:45:00Z",
+    "lang": "en",
+    "source": "Demo fixture",
+    "geo": { "coordinates": { "type": "", "coordinates": [], "place_id": "" } }
+  }
+]

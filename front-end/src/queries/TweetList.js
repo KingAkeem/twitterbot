@@ -2,56 +2,49 @@ import * as React from 'react';
 
 import {
 	Divider,
-	List,
-	ListItemText,
-	ListItem,
 } from '@mui/material';
 
 import { useParams } from 'react-router-dom';
 import { getTweets } from './actions';
+import { DetailList, EmptyState, ErrorState, LoadingState, ResultsList } from './QueryView';
 
-const list = (user) => {
-	const fields = ["id", "text", "lang", "source"];
-	return fields.map(
-		(field, index) => {
-			return (
-				<>
-					<ListItem alignItems="flex-start">
-						<ListItemText
-							primary={field.toUpperCase()}
-							primaryTypographyProps={{color: "primary"}}
-							secondary={
-							<React.Fragment>
-								{user[field]}
-							</React.Fragment>
-							}
-						/>
-					</ListItem>
-				</>
-			);
-		}
-	)
-}
+const fields = ['id', 'text', 'lang', 'source'];
 
-
-export default function TweetList(props) {
+export default function TweetList() {
 	const username = useParams()["username"];
 
 	const [tweetList, setTweetList] = React.useState([]);
+	const [error, setError] = React.useState('');
+	const [loading, setLoading] = React.useState(false);
 	React.useEffect(() => {
-		getTweets(username).then(data => setTweetList(data));
+		setLoading(true);
+		setError('');
+		getTweets(username)
+			.then(data => setTweetList(data || []))
+			.catch(err => setError(err.message))
+			.finally(() => setLoading(false));
 	}, [username]);
 
+	if (loading) {
+		return <LoadingState />;
+	}
+	if (error) {
+		return <ErrorState error={error} />;
+	}
+	if (!tweetList.length) {
+		return <EmptyState>No posts found.</EmptyState>;
+	}
+
 	return (
-		<List sx={{ width: '100%', maxWidth: 500, bgcolor: 'background.paper' }}>
+		<ResultsList>
 			{tweetList && tweetList.map(tweet => {
 				return (
-					<>
-					{list(tweet)}
-					<Divider/>
-					</>
+					<React.Fragment key={tweet.id}>
+						<DetailList fields={fields} item={tweet} avatarField="" />
+						<Divider />
+					</React.Fragment>
 				);
 			})}
-		</List>
+		</ResultsList>
 	)
 }

@@ -2,8 +2,10 @@ package sdk
 
 import (
 	"fmt"
+	"gotweet/pkg/conf"
 	"gotweet/pkg/store"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"testing"
 	"time"
@@ -13,12 +15,16 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func init() {
+	conf.SetDefaults()
+}
+
 func TestLookupUserByUsername(t *testing.T) {
 	httpmock.Activate()
 	defer httpmock.DeactivateAndReset()
 
 	username := "test"
-	url := fmt.Sprintf("%s/users/by/username/%s?user.fields=%s", viper.GetString("BASE_URL"), username, strings.Join(user_fields, ","))
+	requestURL := fmt.Sprintf("%s/users/by/username/%s?user.fields=%s", viper.GetString("BASE_URL"), neturl.PathEscape(username), strings.Join(userFields, ","))
 
 	createdAt := time.Now()
 	expectedUser := store.User{
@@ -35,7 +41,7 @@ func TestLookupUserByUsername(t *testing.T) {
 		})
 	assert.Nil(t, err)
 
-	httpmock.RegisterResponder(http.MethodGet, url, responder)
+	httpmock.RegisterResponder(http.MethodGet, requestURL, responder)
 
 	user, err := LookupUserByUsername(username)
 	assert.Nil(t, err)
@@ -49,7 +55,7 @@ func TestListFollowers(t *testing.T) {
 	defer httpmock.DeactivateAndReset()
 
 	id := "user-id"
-	url := fmt.Sprintf("%s/users/%s/followers?user.fields=%s", viper.GetString("BASE_URL"), id, strings.Join(user_fields, ","))
+	requestURL := fmt.Sprintf("%s/users/%s/followers?user.fields=%s", viper.GetString("BASE_URL"), neturl.PathEscape(id), strings.Join(userFields, ","))
 
 	createdAt := time.Now()
 	expectedUsers := []store.User{
@@ -68,7 +74,7 @@ func TestListFollowers(t *testing.T) {
 		})
 	assert.Nil(t, err)
 
-	httpmock.RegisterResponder(http.MethodGet, url, responder)
+	httpmock.RegisterResponder(http.MethodGet, requestURL, responder)
 
 	users, err := ListFollowers(id)
 	assert.Nil(t, err)
@@ -83,7 +89,7 @@ func TestListFollowing(t *testing.T) {
 	defer httpmock.DeactivateAndReset()
 
 	id := "user-id"
-	url := fmt.Sprintf("%s/users/%s/following?user.fields=%s", viper.GetString("BASE_URL"), id, strings.Join(user_fields, ","))
+	requestURL := fmt.Sprintf("%s/users/%s/following?user.fields=%s", viper.GetString("BASE_URL"), neturl.PathEscape(id), strings.Join(userFields, ","))
 
 	createdAt := time.Now()
 	expectedUsers := []store.User{
@@ -102,7 +108,7 @@ func TestListFollowing(t *testing.T) {
 		})
 	assert.Nil(t, err)
 
-	httpmock.RegisterResponder(http.MethodGet, url, responder)
+	httpmock.RegisterResponder(http.MethodGet, requestURL, responder)
 
 	users, err := ListFollowing(id)
 	assert.Nil(t, err)
@@ -118,7 +124,7 @@ func TestListTweets(t *testing.T) {
 
 	username := "test"
 	testAPI := viper.GetString("BASE_URL")
-	url := fmt.Sprintf(`%s/tweets/search/recent?query=from:%s&tweet.fields=%s`, testAPI, username, strings.Join(tweet_fields, ","))
+	requestURL := fmt.Sprintf(`%s/tweets/search/recent?query=%s&tweet.fields=%s`, testAPI, neturl.QueryEscape("from:"+username), strings.Join(tweetFields, ","))
 
 	createdAt := time.Now()
 	expectedTweets := []store.Tweet{
@@ -136,11 +142,30 @@ func TestListTweets(t *testing.T) {
 		})
 	assert.Nil(t, err)
 
-	httpmock.RegisterResponder(http.MethodGet, url, responder)
+	httpmock.RegisterResponder(http.MethodGet, requestURL, responder)
 
 	tweets, err := ListTweets("test")
 	assert.Nil(t, err)
 	assert.Len(t, tweets, len(expectedTweets))
 	assert.Equal(t, tweets[0].ID, expectedTweets[0].ID)
 	assert.Equal(t, tweets[0].Text, expectedTweets[0].Text)
+}
+
+func TestLookupUserByUsernameReturnsAPIError(t *testing.T) {
+	httpmock.Activate()
+	defer httpmock.DeactivateAndReset()
+
+	username := "missing"
+	requestURL := fmt.Sprintf("%s/users/by/username/%s?user.fields=%s", viper.GetString("BASE_URL"), neturl.PathEscape(username), strings.Join(userFields, ","))
+	httpmock.RegisterResponder(
+		http.MethodGet,
+		requestURL,
+		httpmock.NewStringResponder(http.StatusUnauthorized, `{"title":"Unauthorized"}`),
+	)
+
+	user, err := LookupUserByUsername(username)
+
+	assert.Nil(t, user)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "401")
 }

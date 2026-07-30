@@ -1,66 +1,50 @@
 import * as React from 'react';
 
 import {
-	Avatar,
 	Divider,
-	List,
-	ListItem,
-	ListItemAvatar,
-	ListItemText
 } from '@mui/material';
 
 import { useParams } from 'react-router-dom';
 import { getFollowers } from './actions';
+import { DetailList, EmptyState, ErrorState, LoadingState, ResultsList } from './QueryView';
 
-const list = (user) => {
-	const fields = ["username", "id", "name", "description", "location", "url"];
-	return fields.map(
-		(field, index) => {
-			return (
-				<>
-					<ListItem alignItems="flex-start">
-						{field === "username" ? 
-							<ListItemAvatar>
-								<Avatar
-									alt={user[field]}
-									src={user["profile_image_url"]}
-								/>
-							</ListItemAvatar> : null}
-						<ListItemText
-							primary={field.toUpperCase()}
-							primaryTypographyProps={{color: "primary"}}
-							secondary={
-							<React.Fragment>
-								{user[field]}
-							</React.Fragment>
-							}
-						/>
-					</ListItem>
-				</>
-			);
-		}
-	)
-}
+const fields = ['username', 'id', 'name', 'description', 'location', 'url'];
 
-
-export default function FollowList(props) {
+export default function FollowList() {
 	const username = useParams()["username"];
 
 	const [followList, setFollowList] = React.useState([]);
+	const [error, setError] = React.useState('');
+	const [loading, setLoading] = React.useState(false);
 	React.useEffect(() => {
-		getFollowers(username).then(data => setFollowList(data));
+		setLoading(true);
+		setError('');
+		getFollowers(username)
+			.then(data => setFollowList(data || []))
+			.catch(err => setError(err.message))
+			.finally(() => setLoading(false));
 	}, [username]);
 
+	if (loading) {
+		return <LoadingState />;
+	}
+	if (error) {
+		return <ErrorState error={error} />;
+	}
+	if (!followList.length) {
+		return <EmptyState>No followers found.</EmptyState>;
+	}
+
 	return (
-		<List sx={{ width: '100%', maxWidth: 500, bgcolor: 'background.paper' }}>
+		<ResultsList>
 			{followList.map(user => {
 				return (
-					<>
-					{list(user)}
-					<Divider/>
-					</>
+					<React.Fragment key={user.id}>
+						<DetailList fields={fields} item={user} />
+						<Divider />
+					</React.Fragment>
 				);
 			})}
-		</List>
+		</ResultsList>
 	)
 }

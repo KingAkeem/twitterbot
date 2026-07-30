@@ -1,0 +1,25 @@
+FROM golang:1.22-alpine AS build
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY cmd ./cmd
+COPY pkg ./pkg
+
+RUN go build -o /bin/twitterbot ./cmd/main
+
+FROM alpine:3.20
+
+WORKDIR /app
+
+ENV BASE_URL=https://api.twitter.com/2
+ENV TOKEN_URL=https://api.twitter.com/2/oauth2/token
+ENV PORT=:8081
+
+COPY --from=build /bin/twitterbot /bin/twitterbot
+
+EXPOSE 8081
+
+CMD ["/bin/twitterbot"]

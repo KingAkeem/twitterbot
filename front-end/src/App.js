@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   CssBaseline,
+  Chip,
   Drawer,
   Box,
   List,
@@ -40,6 +41,8 @@ import UserProfile from './queries/Profile';
 import FollowList from './queries/FollowersList'
 import FollowingList from './queries/FollowingList'
 import TweetList from './queries/TweetList';
+import { EmptyState } from './queries/QueryView';
+import { getServiceMeta } from './queries/actions';
 
 const Search = styled('form')(({ theme }) => ({
   position: 'relative',
@@ -134,6 +137,12 @@ function MainDrawer(props) {
   const [searchText, setSearchText] = React.useState("");
   const [dataType, setDataType] = React.useState("user");
 
+  React.useEffect(() => {
+    if (props.serviceMeta?.mode === 'demo') {
+      setSearchText(current => current || props.serviceMeta.demo_username || 'demo_analyst');
+    }
+  }, [props.serviceMeta]);
+
   const toggleDrawer =
     (open) =>
     (event) => {
@@ -177,29 +186,50 @@ function MainDrawer(props) {
           <Menu />
         </IconButton>
         <Typography variant="h6" noWrap component="div">
-          Search Social App
+          twitterbot OSINT
         </Typography>
-        <Search onSubmit={e => {
-            navigate(`/${dataType}/${searchText}`);
+        {props.serviceMeta && (
+          <Chip
+            data-testid="service-mode"
+            color={props.serviceMeta.mode === 'demo' ? 'warning' : 'success'}
+            label={props.serviceMeta.mode === 'demo' ? 'DEMO DATA' : 'API MODE'}
+            size="small"
+          />
+        )}
+        <Search data-testid="username-search" onSubmit={e => {
             e.preventDefault();
+            const username = searchText.trim();
+            if (username) {
+              navigate(`/${dataType}/${encodeURIComponent(username)}`);
+            }
           }}>
             <SearchIconWrapper>
               <SearchIcon />
             </SearchIconWrapper>
             <StyledInputBase
               placeholder="Search…"
-              inputProps={{ 'aria-label': 'search' }}
+              inputProps={{
+                'aria-label': 'search',
+                'data-testid': 'username-input',
+              }}
               value={searchText}
               onChange={e => {
                 setSearchText(e.target.value);
               }}
             />
           </Search>
-          <FormControl variant="filled">
+          <FormControl variant="filled" sx={{ minWidth: 150 }}>
             <InputLabel id="data-type">Data</InputLabel>
-            <Select id="data-type" value={dataType} label="Data Type" onChange={e => setDataType(e.target.value)}>
+            <Select
+              data-testid="data-type-select"
+              labelId="data-type"
+              id="data-type-select"
+              value={dataType}
+              label="Data Type"
+              onChange={e => setDataType(e.target.value)}
+            >
               <MenuItem value="user">Profile</MenuItem>
-              <MenuItem value="tweets">Tweets</MenuItem>
+              <MenuItem value="tweets">Posts</MenuItem>
               <MenuItem value="followers">Followers</MenuItem>
               <MenuItem value="following">Following</MenuItem>
             </Select>
@@ -227,16 +257,35 @@ function MainDrawer(props) {
 
 function App() {
   const [open, setOpen] = React.useState(false);
+  const [serviceMeta, setServiceMeta] = React.useState(null);
+
+  React.useEffect(() => {
+    getServiceMeta()
+      .then(meta => setServiceMeta(meta))
+      .catch(() => setServiceMeta(null));
+  }, []);
+
   return (
     <div className="App">
       <header className="App-header">
         <MainDrawer
           open={open}
+          serviceMeta={serviceMeta}
           onDrawerChange={open => setOpen(open)}
         />
         <Main open={open}>
           <DrawerHeader/>
           <Routes>
+            <Route
+              path="/"
+              element={(
+                <EmptyState>
+                  {serviceMeta?.mode === 'demo'
+                    ? `Demo fixtures are ready for @${serviceMeta.demo_username}.`
+                    : 'Search for a username to get started.'}
+                </EmptyState>
+              )}
+            />
             <Route path="/user/:username" element={<UserProfile />}/>
             <Route path="/tweets/:username" element={<TweetList />} />
             <Route path="/followers/:username" element={<FollowList />}/>

@@ -1,0 +1,8 @@
+.git
+front-end/build
+front-end/node_modules
+node_modules
+tmp
+*.log
+twitterbot.env
+auth.json
