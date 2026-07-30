@@ -165,24 +165,48 @@ REACT_APP_API_BASE_URL="http://localhost:8081"
 
 ## Tests And Build
 
-Frontend:
-
-```bash
-cd front-end
-npm test -- --watchAll=false
-npm run build
-```
+Run the backend checks before installing frontend dependencies. This keeps Go
+from scanning any packages that npm may place under `front-end/node_modules`.
 
 Backend:
 
 ```bash
-go test ./...
+go test ./cmd/... ./pkg/...
+go build -o /tmp/twitterbot ./cmd/main
+TWITTERBOT_MODE=demo PORT=:8081 /tmp/twitterbot
+```
+
+In another terminal, smoke test the fixture-backed API:
+
+```bash
+curl http://localhost:8081/meta
+curl http://localhost:8081/user/demo_analyst
+```
+
+Frontend:
+
+```bash
+cd front-end
+npm ci
+npm test -- --watchAll=false
+npm run build
 ```
 
 Frontend tests mock only the local Go API contract with checked-in fixtures.
 They do not visit Twitter/X or depend on live third-party markup. See the
 [resilient UI testing plan](docs/ui-testing.md) for locator and browser-test
 guidance.
+
+## CI/CD
+
+`.github/workflows/ci.yml` runs on pull requests, pushes to `main` or `master`,
+and manual dispatch. It has separate backend and frontend jobs, then builds the
+backend and frontend Docker images and validates `docker-compose.yml`.
+
+The backend job runs fixture-backed demo-mode tests and starts the compiled API
+long enough to confirm `/user/demo_analyst` responds. The frontend job uses
+`npm ci`, runs the React test suite in non-watch mode, and builds the production
+bundle.
 
 ## Responsible use
 
